@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BastionSiege — A Tower Defense Saga</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+<!-- Optional display fonts. If offline, the CSS falls back to Palatino / Georgia automatically. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700&family=MedievalSharp&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="app">
+  <!-- ============ 16:9 STAGE (logical size 1280x720, scaled to fit) ============ -->
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div id="ui">
+
+      <!-- ---------- BOOT / TAP TO START (also unlocks audio) ---------- -->
+      <section id="screen-boot" class="screen active">
+        <h1 class="boot-sr">Bastion Siege</h1>
+        <div class="boot-bottom">
+          <button id="btn-boot" class="btn btn-gold btn-xl pulse">Tap to Begin</button>
+          <p class="boot-hint">Sound on for the full experience</p>
+        </div>
+      </section>
+
+      <!-- ---------- LOGIN / PROFILE SELECT ---------- -->
+      <section id="screen-login" class="screen">
+        <div class="panel panel-parchment login-panel">
+          <div class="panel-title ribbon"><span>Choose Your Hero</span></div>
+          <div class="login-cols">
+            <div class="login-col">
+              <h3 class="sub">Known Heroes</h3>
+              <div id="profile-list" class="profile-list" role="list"></div>
+              <p id="profile-empty" class="muted">No heroes yet. Forge a new legend →</p>
+            </div>
+            <div class="login-col">
+              <h3 class="sub">Sign In / Create</h3>
+              <label class="field"><span>Name</span>
+                <input id="in-user" type="text" maxlength="16" autocomplete="username" spellcheck="false" placeholder="Sir Reginald">
+              </label>
+              <label class="field"><span>Password</span>
+                <input id="in-pass" type="password" maxlength="32" autocomplete="current-password" placeholder="••••••">
+              </label>
+              <p id="login-msg" class="msg" aria-live="polite"></p>
+              <div class="btn-row">
+                <button id="btn-login" class="btn btn-gold">Sign In</button>
+                <button id="btn-register" class="btn btn-wood">Create Hero</button>
+              </div>
+              <div class="btn-row">
+                <button id="btn-login-import" class="btn btn-stone btn-sm">⇪ Import Save</button>
+                <button id="btn-guest" class="btn btn-stone btn-sm">Play as Guest</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- MAIN MENU ---------- -->
+      <section id="screen-menu" class="screen">
+        <div class="menu-head">
+          <div class="profile-plaque" id="menu-plaque">
+            <span class="avatar" id="menu-avatar">⚔</span>
+            <span class="who"><b id="menu-user">Hero</b><i id="menu-stars">★ 0</i></span>
+          </div>
+        </div>
+        <h1 class="menu-logo"><img src="assets/logo.png" alt="Bastion Siege" draggable="false"></h1>
+        <nav class="menu-stack">
+          <button id="menu-play" class="btn btn-gold btn-xl">Campaign</button>
+          <button id="menu-upgrades" class="btn btn-wood btn-lg">Upgrades</button>
+          <button id="menu-achievements" class="btn btn-wood btn-lg">Achievements</button>
+          <button id="menu-settings" class="btn btn-stone btn-lg">Settings</button>
+          <button id="menu-logout" class="btn btn-stone btn-sm">⎋ Logout</button>
+        </nav>
+      </section>
+
+      <!-- ---------- WORLD MAP ---------- -->
+      <section id="screen-map" class="screen">
+        <div class="topbar">
+          <button id="map-back" class="btn btn-stone btn-sm">‹ Menu</button>
+          <div class="plaque wood"><span class="ico star"></span><b id="map-stars">0</b></div>
+          <div class="seg" id="difficulty-seg" role="radiogroup" aria-label="Difficulty">
+            <button class="seg-btn" data-diff="casual">Casual</button>
+            <button class="seg-btn active" data-diff="normal">Normal</button>
+            <button class="seg-btn" data-diff="veteran">Veteran</button>
+          </div>
+          <button id="map-upgrades" class="btn btn-wood btn-sm">Upgrades</button>
+          <button id="map-tome" class="btn btn-tome btn-sm" title="Codex — towers, bestiary &amp; mechanics"><svg viewBox="0 0 28 22" class="tome-ico" aria-hidden="true"><path d="M14 4C10 1.6 5 1.6 1.5 3V19C5 17.6 10 17.6 14 20C18 17.6 23 17.6 26.5 19V3C23 1.6 18 1.6 14 4Z" fill="#f6e7bd" stroke="#1b1410" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 4V20" stroke="#1b1410" stroke-width="1.8"/><path d="M4.5 6.5C7 6 9.5 6.3 11.5 7.3M4.5 10C7 9.5 9.5 9.8 11.5 10.8M16.5 7.3C18.5 6.3 21 6 23.5 6.5M16.5 10.8C18.5 9.8 21 9.5 23.5 10" stroke="#8a6a34" stroke-width="1.1" fill="none"/></svg><span>Codex</span></button>
+          <button id="map-ach" class="btn btn-ach btn-sm" title="Achievements — your hall of fame"><svg viewBox="0 0 24 24" class="ach-ico" aria-hidden="true"><path d="M6 3h12v5c0 3.6-2.4 6.2-6 6.6C8.4 14.2 6 11.6 6 8V3Z" fill="#f4c63a" stroke="#1b1410" stroke-width="1.7" stroke-linejoin="round"/><path d="M6 5H2.5c0 3.2 1.4 5 3.9 5.4M18 5h3.5c0 3.2-1.4 5-3.9 5.4" fill="none" stroke="#1b1410" stroke-width="1.7" stroke-linecap="round"/><path d="M12 14.6V18M8 21h8M9 18h6v3H9z" fill="#c9922a" stroke="#1b1410" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 5v3.2" stroke="#fff6c0" stroke-width="1.5" stroke-linecap="round"/></svg><span>Achievements</span><i id="map-ach-dot" class="ach-dot hidden" aria-label="New achievements"></i><i id="map-unbound" class="unbound-badge hidden" title="Unbound Mastery unlocked" aria-label="Unbound Mastery">♛</i></button>
+        </div>
+        <div id="map-nodes" class="map-nodes"></div>
+        <div id="level-card" class="panel panel-parchment level-card hidden">
+          <div class="panel-title ribbon"><span id="lc-name">Level</span></div>
+          <p id="lc-desc" class="desc"></p>
+          <div class="lc-stats"><span id="lc-waves"></span><span id="lc-best"></span></div>
+          <div class="btn-row">
+            <button id="lc-close" class="btn btn-stone btn-sm">Close</button>
+            <button id="lc-start" class="btn btn-gold">Battle!</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- TOME OF LORE (encyclopedia / bestiary) ---------- -->
+      <div id="tome" class="tome" role="dialog" aria-label="Codex">
+        <div class="tome-book">
+          <button id="tome-close" class="tome-x" aria-label="Close the Codex">✕</button>
+          <h2 class="tome-title">Codex</h2>
+          <div class="tome-tabs" id="tome-tabs"><button type="button" class="tome-tab active" data-tab="towers">Towers</button><button type="button" class="tome-tab" data-tab="bestiary">Bestiary</button><button type="button" class="tome-tab" data-tab="fusions">Fusions</button><button type="button" class="tome-tab" data-tab="spells">Spells &amp; Mechanics</button></div>
+          <div class="tome-spread"><div class="tome-page" id="tome-left"></div><div class="tome-spine"></div><div class="tome-page" id="tome-right"></div></div>
+        </div>
+      </div>
+
+      <!-- ---------- IN-GAME HUD ---------- -->
+      <section id="screen-hud" class="screen hud">
+        <div class="hud-top-left">
+          <div class="plaque wood"><span class="ico heart"></span><b id="hud-lives">20</b></div>
+          <div class="plaque wood"><span class="ico coin"></span><b id="hud-gold">0</b></div>
+          <div class="plaque stone"><span class="ico flag"></span><b id="hud-wave">1 / 10</b></div>
+        </div>
+        <div class="hud-top-right">
+          <button id="hud-speed" class="btn btn-wood btn-icon" title="Game speed">▶</button>
+          <button id="hud-pause" class="btn btn-wood btn-icon" title="Pause">❚❚</button>
+        </div>
+        <div id="boss-bar" class="boss-bar hidden">
+          <span id="boss-name">Boss</span>
+          <div class="bar"><i id="boss-fill"></i><u id="boss-ghost"></u></div>
+        </div>
+        <div class="hud-bottom-left">
+          <button id="spell-reinforce" class="spell-btn" title="Call Reinforcements"><span class="spell-ico reinf"></span><em id="cd-reinforce"></em></button>
+          <button id="spell-rain" class="spell-btn" title="Rain of Fire"><span class="spell-ico fire"></span><em id="cd-rain"></em></button>
+        </div>
+        <button id="btn-call-wave" class="btn btn-gold wave-call hidden">Call Wave ⚑</button>
+        <div id="ring-menu" class="ring-menu hidden"></div>
+        <div id="tooltip" class="tooltip hidden"></div>
+      </section>
+
+      <!-- ---------- GLOBAL UPGRADE TREE ---------- -->
+      <section id="screen-upgrades" class="screen">
+        <div class="panel panel-parchment armory">
+          <div class="panel-title ribbon"><span>Royal Upgrades</span></div>
+          <div class="arm-head">
+            <div class="arm-stars" title="Stars available to spend"><span class="arm-medal"><b id="up-stars">0</b></span><span class="arm-cap">Stars to spend</span></div>
+            <div class="arm-prog"><div class="arm-prog-top"><span>Upgrade progress</span><b id="up-prog-txt">0 / 81 ranks</b></div><div class="hall-bar"><i id="up-prog-bar"></i><em id="up-prog-pct">0%</em></div></div>
+            <div class="arm-btns"><button id="up-maxall" class="btn btn-gold btn-sm hidden">Max All</button><button id="up-respec" class="btn btn-stone btn-sm">Refund All</button></div>
+          </div>
+          <div id="up-tree" class="up-tree armory-tree"></div>
+          <div id="up-insp" class="up-insp"></div>
+          <div class="btn-row"><button id="up-back" class="btn btn-gold">Back</button></div>
+        </div>
+      </section>
+
+      <!-- ---------- ACHIEVEMENTS ---------- -->
+      <section id="screen-achievements" class="screen">
+        <div class="panel panel-parchment hall">
+          <div class="panel-title ribbon"><span>Achievements</span></div>
+          <div class="hall-head">
+            <div class="hall-count"><b id="ach-count">0 / 30</b><span>Unlocked</span><em id="ach-unbound" class="unbound-pill hidden" title="Every level cleared on all difficulties and every achievement unlocked">♛ Unbound Mastery</em></div>
+            <div class="hall-bar" role="progressbar" aria-label="Overall completion"><i id="ach-bar"></i><em id="ach-pct">0%</em></div>
+            <div class="hall-stars" title="Upgrade stars earned from achievements"><span class="ico star"></span><b id="ach-stars">+0</b><small>Bonus stars</small></div>
+          </div>
+          <div class="hall-tabs" id="ach-tabs" role="tablist">
+            <button type="button" class="hall-tab active" data-cat="all">All</button>
+            <button type="button" class="hall-tab" data-cat="combat">Combat</button>
+            <button type="button" class="hall-tab" data-cat="towers">Towers &amp; Magic</button>
+            <button type="button" class="hall-tab" data-cat="campaign">Campaign &amp; Bosses</button>
+            <button type="button" class="hall-tab" data-cat="feats">Feats</button>
+          </div>
+          <div id="ach-list" class="ach-grid hall-list"></div>
+          <div class="btn-row"><button id="ach-back" class="btn btn-gold">Back</button></div>
+        </div>
+      </section>
+
+      <!-- ---------- SETTINGS ---------- -->
+      <section id="screen-settings" class="screen">
+        <div class="panel panel-parchment settings-panel">
+          <div class="panel-title ribbon"><span>Settings</span></div>
+          <label class="slider"><span>Music</span><input id="set-music" type="range" min="0" max="100" value="60"><b id="set-music-v">60</b></label>
+          <label class="slider"><span>Effects</span><input id="set-sfx" type="range" min="0" max="100" value="80"><b id="set-sfx-v">80</b></label>
+          <label class="check"><input id="set-mute" type="checkbox"><span>Mute all</span></label>
+          <label class="check"><input id="set-fx" type="checkbox" checked><span>High-detail particles</span></label>
+          <div class="btn-row">
+            <button id="set-export" class="btn btn-wood btn-sm">⇩ Export Save</button>
+            <button id="set-import" class="btn btn-wood btn-sm">⇪ Import Save</button>
+            <button id="set-fullscreen" class="btn btn-stone btn-sm">⛶ Fullscreen</button>
+          </div>
+          <div class="admin-access">
+            <span class="admin-access-title">Admin Access</span>
+            <div class="admin-access-row">
+              <input id="set-admin-code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Code" aria-label="Admin code">
+              <button id="set-admin-go" class="btn btn-stone btn-sm">Activate</button>
+            </div>
+            <small id="set-admin-msg"></small>
+          </div>
+          <div class="btn-row">
+            <button id="set-logout" class="btn btn-stone btn-sm">⎋ Logout</button>
+            <button id="set-back" class="btn btn-gold">Back</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- PAUSE / RESULT ---------- -->
+      <section id="screen-pause" class="screen overlay">
+        <div class="panel panel-parchment pause-panel">
+          <div class="panel-title ribbon"><span>Paused</span></div>
+          <div class="btn-stack">
+            <button id="pause-resume" class="btn btn-gold btn-lg">Resume</button>
+            <button id="pause-restart" class="btn btn-wood">Restart</button>
+            <button id="pause-settings" class="btn btn-wood">Settings</button>
+            <button id="pause-quit" class="btn btn-stone">Retreat to Map</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-result" class="screen overlay">
+        <div class="panel panel-parchment result-panel">
+          <div class="panel-title ribbon" id="res-ribbon"><span id="res-title">Victory!</span></div>
+          <div id="res-stars" class="res-stars"><i></i><i></i><i></i></div>
+          <p id="res-text" class="desc"></p>
+          <div class="btn-row">
+            <button id="res-map" class="btn btn-stone">Map</button>
+            <button id="res-retry" class="btn btn-wood">Retry</button>
+            <button id="res-next" class="btn btn-gold">Next ›</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- TRANSFER SAVE MODAL (Export / Import) ---------- -->
+      <section id="modal-transfer" class="screen overlay">
+        <div class="panel panel-parchment transfer-panel">
+          <div class="panel-title ribbon"><span id="tr-title">Transfer Save</span></div>
+          <p class="desc" id="tr-help">Copy this code or download the file, then import it on your other device.</p>
+          <textarea id="tr-text" spellcheck="false" autocapitalize="off" autocomplete="off" rows="6"></textarea>
+          <p id="tr-msg" class="msg" aria-live="polite"></p>
+          <div class="btn-row">
+            <button id="tr-copy" class="btn btn-wood btn-sm">Copy</button>
+            <button id="tr-download" class="btn btn-wood btn-sm">Download .json</button>
+            <label class="btn btn-wood btn-sm file-btn">Load File<input id="tr-file" type="file" accept=".json,application/json,text/plain"></label>
+            <button id="tr-import" class="btn btn-gold btn-sm">Import</button>
+            <button id="tr-close" class="btn btn-stone btn-sm">Close</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- ADMIN / DEVELOPER PANEL (unlocked via Settings code) ---------- -->
+      <button id="admin-fab" class="admin-fab hidden" aria-label="Admin panel" title="Admin panel">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+          <defs>
+            <linearGradient id="adm-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#e8b84a"/><stop offset="1" stop-color="#9a6a12"/></linearGradient>
+            <linearGradient id="adm-o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2a44"/><stop offset="1" stop-color="#0c0810"/></linearGradient>
+          </defs>
+          <path d="M24 3 42 9v14c0 12-8 19-18 23C14 42 6 35 6 23V9z" fill="url(#adm-o)" stroke="#1b1410" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M24 6.4 39 11.4v11.6c0 10-6.6 16-15 19.6C15.6 39 9 33 9 23V11.4z" fill="none" stroke="url(#adm-g)" stroke-width="1.6"/>
+          <path d="M12.5 31 11 17l7.2 6.4L24 13l5.8 10.4L37 17l-1.5 14z" fill="url(#adm-g)" stroke="#1b1410" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="24" cy="12.4" r="1.9" fill="#d7241a" stroke="#1b1410" stroke-width="1"/>
+          <rect x="12.5" y="31" width="23" height="3.6" rx="1" fill="#c9922a" stroke="#1b1410" stroke-width="1.6"/>
+        </svg>
+      </button>
+      <section id="admin-panel" class="admin-panel off" role="dialog" aria-label="Admin control panel">
+        <header class="adm-head"><b>♛ Admin Panel</b><button id="adm-close" class="adm-x" aria-label="Close">✕</button></header>
+        <nav class="adm-tabs"><button class="adm-tab active" data-tab="battle">Battle &amp; Spawns</button><button class="adm-tab" data-tab="world">World &amp; Account</button></nav>
+        <div class="adm-body">
+          <div id="adm-battle" class="adm-pane active">
+            <h4>Economy &amp; Lives</h4>
+            <div class="adm-grid">
+              <button class="adm-btn" data-act="gold1k">+1,000 Gold</button><button class="adm-btn" data-act="gold10k">+10,000 Gold</button>
+              <button class="adm-btn" data-act="lives99">Set 99 Lives</button><button class="adm-btn" data-act="cooldowns">Reset Spell Cooldowns</button>
+            </div>
+            <h4>Combat Cheats</h4>
+            <div class="adm-grid">
+              <button class="adm-btn adm-toggle" data-act="infgold">Infinite Gold: <i>OFF</i></button><button class="adm-btn adm-toggle" data-act="onehit">1-Hit Kill Towers: <i>OFF</i></button>
+              <button class="adm-btn" data-act="killall">Kill All Active Enemies</button><button class="adm-btn adm-win" data-act="win">Instant Win (3 Stars)</button>
+            </div>
+            <h4>Enemy &amp; Boss Spawner</h4>
+            <div class="adm-spawn"><select id="adm-enemy" aria-label="Enemy type"></select><button class="adm-btn" data-act="spawn1">Spawn ×1</button><button class="adm-btn" data-act="spawn5">Spawn ×5</button></div>
+            <h4>Wave Control</h4>
+            <div class="adm-grid"><button class="adm-btn" data-act="nextwave">Skip / Send Next Wave</button><button class="adm-btn adm-toggle" data-act="speed5">5× Speed: <i>OFF</i></button></div>
+            <p id="adm-battle-hint" class="adm-hint">Battle tools work during a level — start one from the map.</p>
+          </div>
+          <div id="adm-world" class="adm-pane">
+            <h4>Stars &amp; Progression</h4>
+            <div class="adm-grid one">
+              <button class="adm-btn" data-act="stars50">+50 Stars</button><button class="adm-btn" data-act="unlockall">Unlock All 25 Levels</button>
+              <button class="adm-btn adm-black" data-act="veteranall">Clear All Levels on Veteran (Black Border)</button>
+            </div>
+            <h4>Tower Testing</h4>
+            <div class="adm-grid one"><button class="adm-btn" data-act="maxupgrades">Max Out Global Upgrade Tree</button></div>
+          </div>
+        </div>
+        <footer class="adm-foot"><button id="adm-disable" class="adm-btn adm-danger">Disable Admin Mode</button></footer>
+      </section>
+
+      <div id="toast-layer" class="toast-layer"></div>
+    </div>
+  </div>
+
+  <!-- ============ ROTATE TO LANDSCAPE OVERLAY (portrait phones) ============ -->
+  <div id="rotate-overlay" role="alert">
+    <div class="rot-card">
+      <svg viewBox="0 0 120 120" class="rot-phone" aria-hidden="true">
+        <g class="phone">
+          <rect x="38" y="14" width="44" height="80" rx="8" fill="#3a2a1d" stroke="#1b1410" stroke-width="4"/>
+          <rect x="43" y="24" width="34" height="58" rx="3" fill="#e8d4a2" stroke="#1b1410" stroke-width="2"/>
+          <path d="M60 36 L64 48 H76 L66 55 L70 67 L60 60 L50 67 L54 55 L44 48 H56 Z" fill="#b8892c" stroke="#1b1410" stroke-width="1.5"/>
+          <circle cx="60" cy="88" r="2.5" fill="#1b1410"/>
+        </g>
+        <path d="M18 70 A44 44 0 0 0 52 108" fill="none" stroke="#e8b84a" stroke-width="5" stroke-linecap="round"/>
+        <path d="M52 108 l-4 -10 m4 10 l-11 1" stroke="#e8b84a" stroke-width="5" stroke-linecap="round" fill="none"/>
+      </svg>
+      <h2>Rotate Your Device</h2>
+      <p>The kingdom is best defended in landscape.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ STAGE SCALING + GLOBAL NAMESPACE (kept inline so it runs before anything else) ============ -->
+<script>
+(function () {
+  'use strict';
+  var W = 1280, H = 720, ASPECT = W / H;
+  var KTD = window.KTD = window.KTD || {};
+  var stageEl = document.getElementById('stage');
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+
+  var stage = KTD.stage = {
+    W: W, H: H, el: stageEl, canvas: canvas, ctx: ctx,
+    scale: 1, dpr: 1, cssW: W, cssH: H,
+
+    /* Convert a client (mouse/touch) position into logical 1280x720 world coordinates. */
+    toWorld: function (clientX, clientY) {
+      var r = canvas.getBoundingClientRect();
+      return { x: (clientX - r.left) / r.width * W, y: (clientY - r.top) / r.height * H };
+    },
+
+    /* Call at the start of each frame: maps logical coords onto the hi-dpi backing store. */
+    begin: function (c) {
+      c = c || ctx;
+      c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      return c;
+    },
+
+    resize: function () {
+      var vw = window.innerWidth, vh = window.innerHeight;
+      if (window.visualViewport) { vw = window.visualViewport.width; vh = window.visualViewport.height; }
+      var w = vw, h = vw / ASPECT;
+      if (h > vh) { h = vh; w = vh * ASPECT; }
+      w = Math.floor(w); h = Math.floor(h);
+      stageEl.style.width = w + 'px';
+      stageEl.style.height = h + 'px';
+      /* 1em == 16 logical px at 1280 wide → all UI uses em and scales with the stage. */
+      stageEl.style.fontSize = (w / 80) + 'px';
+      var dpr = Math.min(window.devicePixelRatio || 1, 3);
+      var bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      stage.scale = w / W; stage.dpr = dpr; stage.cssW = w; stage.cssH = h;
+      document.documentElement.classList.toggle('portrait-block', vh > vw && Math.min(vw, vh) < 700);
+      window.dispatchEvent(new CustomEvent('ktd:resize', { detail: { w: w, h: h, dpr: dpr } }));
+    },
+
+    toggleFullscreen: function () {
+      var d = document, el = d.documentElement;
+      if (!d.fullscreenElement && !d.webkitFullscreenElement) {
+        var rq = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (rq) { try { var p = rq.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+          try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e2) {} }
+      } else {
+        var ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d);
+      }
+    }
+  };
+
+  window.addEventListener('resize', stage.resize);
+  window.addEventListener('orientationchange', function () { setTimeout(stage.resize, 120); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', stage.resize);
+  stage.resize();
+
+  /* Block browser gestures that would break touch play. */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) {
+    document.addEventListener(n, function (e) { e.preventDefault(); });
+  });
+  document.addEventListener('contextmenu', function (e) {
+    if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault();
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (!/INPUT|TEXTAREA/.test(e.target.tagName) && !e.target.closest('.scrollable')) e.preventDefault();
+  }, { passive: false });
+  var lastTap = 0;
+  document.addEventListener('touchend', function (e) {
+    var n = Date.now(); if (n - lastTap < 350 && !/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); lastTap = n;
+  }, { passive: false });
+})();
+</script>
+
+<!-- Classic scripts (not ES modules) so the game also works when opened straight from disk via file:// -->
+<script src="src/data/config.js"></script>
+<script src="src/data/levels.js"></script>
+<script src="src/systems/storage.js"></script>
+<script src="src/systems/audio.js"></script>
+<script src="src/graphics/renderer.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
